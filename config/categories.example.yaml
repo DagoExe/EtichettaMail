@@ -1,0 +1,280 @@
+# Etichette assegnate dal modello AI.
+#
+# - `nome`        : identificatore interno, usato nel database, nel prompt del
+#                   modello e in --solo-categoria. Deve essere unico e piatto.
+#                   Cambiarlo scollega le righe gia' in archivio: non farlo a
+#                   cuor leggero.
+# - `etichetta`   : nome esatto dell'etichetta in Gmail. Puo' contenere '/' per
+#                   annidarla sotto un genitore, es. "Banca/Paypal".
+#                   Se manca si usa <prefisso><nome>.
+# - `descrizione` : va nel prompt. Piu' e' precisa, meglio classifica.
+#                   Indica sia cosa includere sia COSA ESCLUDERE.
+# - `esempi`      : opzionali, aiutano molto sui casi ambigui
+#
+# Tenere `nome` ed `etichetta` separati serve proprio a poter riorganizzare le
+# etichette in Gmail - rinominarle, annidarle, cambiare maiuscole - senza
+# invalidare l'archivio locale ne' dover riclassificare niente.
+# Se rinomini un'etichetta dentro Gmail, Gmail ne conserva l'identificativo:
+# le mail gia' etichettate restano a posto, basta aggiornare `etichetta` qui.
+#
+# L'ORDINE CONTA: a parita' di adeguatezza il modello sceglie la categoria che
+# compare piu' in alto.
+#
+# `domini` (opzionale) cambia il modo in cui la categoria viene decisa.
+# Serve per le categorie che identificano un MITTENTE anziche' un argomento:
+# riconoscere chi ha mandato la mail e' un confronto esatto, non un giudizio, e
+# affidarlo al modello faceva solo danni (mail da "ilpost.it" finite in "poste").
+# Il confronto vale anche per i sottodomini: "poste.it" copre "news.poste.it".
+#
+#   domini + deciso_dal_dominio: true
+#       Se il dominio del mittente corrisponde, la categoria e' assegnata
+#       subito, senza interpellare il modello. Immediato e sempre esatto.
+#       E' il caso delle marche: TUTTO cio' che arriva da loro va li',
+#       accessi e spedizioni compresi.
+#
+#   domini senza deciso_dal_dominio
+#       Il dominio e' una condizione necessaria ma non sufficiente: il modello
+#       viene interpellato per decidere in base al contenuto.
+#       E' il caso di "accessi google": arriva da Google, ma solo le mail di
+#       accesso e sicurezza vanno in quella categoria.
+#
+#   nessun `domini`
+#       Categoria decisa dal contenuto. Il modello sceglie fra queste soltanto,
+#       quando il mittente non e' riconosciuto.
+#
+# Un mittente non riconosciuto non puo' MAI finire in una categoria di marca:
+# e' cosi' che la distinzione viene garantita dalla struttura invece che
+# sperata dal prompt.
+#
+# I due ASSI
+# ----------
+# Ogni categoria appartiene a un asse, dedotto in automatico:
+#   deciso_dal_dominio: true  -> asse "mittente"  (CHI ha scritto)
+#   tutto il resto            -> asse "contenuto" (DI COSA si tratta)
+#
+# Una mail riceve al massimo UN'etichetta per asse, ma puo' averne una per
+# ciascuno: un pagamento della tua banca prende "Banca/LaBanca" dall'asse mittente
+# e "Banca/Conferma pagamenti" dall'asse contenuto.
+#
+# Per questo le categorie di contenuto NON devono piu' escludere le marche:
+# le due dimensioni non competono. Il campo `asse` si puo' comunque forzare a
+# mano se serve un'eccezione.
+
+prefisso: ""
+
+categorie:
+  # --- categorie di MITTENTE ------------------------------------------------
+  #
+  # Queste sono ESEMPI da sostituire con i servizi che usi tu.
+  # Vengono decise dal solo dominio del mittente: tutto cio' che arriva da
+  # loro finisce qui, accessi e pagamenti compresi.
+  #
+  # Il confronto vale anche per i sottodomini: "labanca.it" copre
+  # "news.labanca.it". Quando scopri un dominio nuovo, aggiungilo qui e lancia
+  # `riallinea --conferma` per propagarlo a tutto l'archivio.
+
+  - nome: labanca
+    etichetta: "Banca/LaBanca"
+    descrizione: "Qualsiasi mail dalla tua banca."
+    deciso_dal_dominio: true
+    domini: [labanca.it, labanca.com]
+
+  - nome: ilbroker
+    etichetta: "Banca/IlBroker"
+    descrizione: "Qualsiasi mail dal broker di investimenti."
+    deciso_dal_dominio: true
+    domini: [ilbroker.com]
+
+  - nome: lassicurazione
+    etichetta: "Banca/Lassicurazione"
+    descrizione: "Qualsiasi mail dall'assicurazione."
+    deciso_dal_dominio: true
+    domini:
+      - lassicurazione.it
+      # Le agenzie locali hanno spesso domini propri, numerati. Vanno aggiunte
+      # una per una: un carattere jolly non sarebbe esportabile come filtro
+      # Gmail, quindi romperebbe la Fase 2.
+      - agenzie-lassicurazione42.it
+
+  - nome: paypal
+    etichetta: "Banca/Paypal"
+    descrizione: "Qualsiasi mail da PayPal."
+    deciso_dal_dominio: true
+    domini: [paypal.it, paypal.com, paypal-communication.com]
+
+  - nome: poste
+    etichetta: "Banca/Poste"
+    descrizione: >-
+      Qualsiasi mail da Poste Italiane e dai suoi servizi: BancoPosta,
+      PostePay, PosteMobile, raccomandate, e le spedizioni gestite da Poste.
+    deciso_dal_dominio: true
+    domini: [poste.it, posteitaliane.it, postepay.it, bancoposta.it, postemobile.it]
+
+  - nome: universita
+    etichetta: "Universita"
+    descrizione: >-
+      Qualsiasi mail dall'universita': iscrizioni, tasse, esami e prenotazioni,
+      lezioni, piattaforma didattica, segreteria, comunicazioni, tesi.
+    deciso_dal_dominio: true
+    domini:
+      - latuauniversita.it
+      # Indirizzo completo, non dominio: alcuni atenei si appoggiano a societa'
+      # terze (sondaggi, piattaforme) che scrivono anche per conto di altri
+      # clienti. In quel caso si puo' rivendicare solo il mittente preciso,
+      # altrimenti etichetteresti come universita' la posta di chiunque.
+      - ateneo@societa-sondaggi.example
+    esempi:
+      - "Prenotazione esame confermata"
+
+  - nome: scuola
+    etichetta: "Scuola"
+    descrizione: >-
+      Qualsiasi mail da istituti scolastici e piattaforme didattiche non
+      universitarie: circolari, registro elettronico, Moodle, corsi, docenti.
+    deciso_dal_dominio: true
+    # "lascuola.edu.it" copre anche "moodle.lascuola.edu.it".
+    domini: [lascuola.edu.it]
+
+  - nome: amazon
+    etichetta: "Amazon"
+    descrizione: >-
+      Qualsiasi mail da Amazon e dai suoi servizi (Prime, Kindle, Audible,
+      AWS), incluse le consegne dei pacchi Amazon.
+    deciso_dal_dominio: true
+    domini: [amazon.it, amazon.com, primevideo.com, audible.it]
+
+  # --- categorie TRASVERSALI (solo per cio' che non e' gia' una marca sopra) -
+
+  # Il dominio e' Google, ma solo le mail di accesso vanno qui: il contenuto
+  # lo decide il modello. Le altre mail di Google finiscono in "Altro".
+  - nome: accessi google
+    etichetta: "Accessi google"
+    descrizione: >-
+      La mail riguarda l'ACCESSO o la SICUREZZA dell'account Google: nuovo
+      accesso da un dispositivo, attivita' sospetta, codice di verifica, cambio
+      o recupero password, app di terze parti collegate all'account.
+      ESCLUDI le altre mail di Google che non riguardano l'accesso: novita' di
+      prodotto, YouTube, Drive, Foto, promozioni, riepiloghi. Quelle vanno in
+      "Altro".
+    domini: [google.com, googlemail.com, accounts.google.com, youtube.com]
+    esempi:
+      - "Nuovo accesso al tuo account Google"
+      - "Avviso di sicurezza critico"
+      - "Il tuo codice di verifica Google e' 483920"
+
+  # Queste due non hanno domini: sono decise dal contenuto, e vengono prese in
+  # considerazione solo quando il mittente non e' uno di quelli riconosciuti
+  # sopra. Non serve piu' elencare le esclusioni: se ne occupa la struttura.
+
+  - nome: accessi ad account
+    etichetta: "Accessi ad account"
+    descrizione: >-
+      La mail riguarda l'ACCESSO o la SICUREZZA di un account: codici di
+      verifica e OTP, autenticazione a due fattori, conferma di un nuovo
+      accesso o di un nuovo dispositivo, reimpostazione della password,
+      attivazione o conferma di un account, avvisi di violazione dati.
+      Vale per QUALSIASI mittente: un codice di accesso della tua banca
+      ricevera' sia l'etichetta della banca sia questa.
+    esempi:
+      - "Il tuo codice di accesso e' 771204"
+      - "Conferma il tuo indirizzo email"
+      - "Reimposta la tua password"
+
+  - nome: viaggi
+    etichetta: "Viaggi"
+    descrizione: >-
+      La mail riguarda UN TUO VIAGGIO GIA' PRENOTATO: biglietto o prenotazione
+      di aereo, treno, autobus o traghetto; conferma di viaggio; check-in;
+      carta d'imbarco; itinerario; promemoria di partenza; cambio di orario,
+      ritardo o cancellazione; prenotazione di hotel, B&B o alloggio; noleggio
+      auto prenotato.
+      Vale ANCHE quando la mail conferma il pagamento del viaggio: un biglietto
+      pagato va QUI, non in "conferma pagamenti".
+      ESCLUDI la pubblicita' e le comunicazioni generiche dei vettori: offerte,
+      sconti, "voli da 19,99", newsletter di destinazioni, inviti a prenotare,
+      sondaggi sul viaggio passato, e gli annunci di NUOVE TRATTE o nuove
+      destinazioni ("FlixBus arriva in Sardegna", "nuovo collegamento per
+      Parigi"). Quelle vanno in "Altro": parlano di viaggi in generale, non di
+      un viaggio TUO.
+      La domanda decisiva: questa mail cita una prenotazione, un biglietto o
+      una data di partenza che riguarda ME? Se non lo fa, non e' "Viaggi".
+      Il criterio: hai gia' quel viaggio? Viaggi. Ti stanno invitando a
+      comprarne uno? Altro.
+    esempi:
+      - "La tua prenotazione FlixBus e' confermata"
+      - "Check-in aperto per il tuo volo"
+      - "Il tuo treno delle 14:35 e' in ritardo"
+
+  - nome: conferma pagamenti
+    etichetta: "Banca/Conferma pagamenti"
+    descrizione: >-
+      La mail CONFERMA che un pagamento e' GIA' AVVENUTO: ricevute, conferme di
+      pagamento riuscito, conferme d'ordine con l'importo gia' addebitato,
+      rinnovi di abbonamento andati a buon fine, rimborsi accreditati, avvisi
+      di addebito su carta o conto.
+      ESCLUDI tutto cio' che NON e' ancora stato pagato: bollette in scadenza,
+      fatture da saldare, solleciti, preventivi. Quelle vanno in "Altro".
+      ESCLUDI in particolare gli avvisi di rinnovo FUTURO, del tipo "il tuo
+      abbonamento si rinnovera' il 5 agosto" oppure "ti addebiteremo 13,99 EUR
+      fra tre giorni": annunciano un pagamento che deve ancora avvenire, quindi
+      NON sono una conferma e vanno in "Altro".
+      Il criterio e' il tempo del verbo: "abbiamo addebitato" e "hai pagato"
+      si'; "addebiteremo", "si rinnovera'", "devi pagare" no.
+      Vale per QUALSIASI mittente, banche e negozi compresi: un pagamento della
+      tua banca ricevera' sia l'etichetta della banca sia questa.
+      Attenzione pero': che una mail arrivi da una banca non basta. Le
+      comunicazioni informative degli istituti - aggiornamenti delle condizioni
+      contrattuali, variazioni di tariffe, avvisi di manutenzione, novita' di
+      prodotto, estratti conto periodici - NON sono conferme di pagamento e
+      vanno in "Altro". Ci vuole un importo effettivamente movimentato.
+      ESCLUDI i pagamenti di biglietti, prenotazioni e alloggi: quelli vanno
+      in "Viaggi", che e' piu' specifico.
+    esempi:
+      - "Ricevuta del tuo pagamento di 24,90 EUR"
+      - "Il tuo abbonamento e' stato rinnovato"
+      - "Abbiamo accreditato il tuo rimborso"
+
+  - nome: spedizioni
+    etichetta: "Spedizioni"
+    descrizione: >-
+      La mail riguarda un pacco o una consegna: avviso di spedizione,
+      tracciamento, consegna avvenuta, tentativo di consegna non riuscito,
+      ritiro presso un punto di raccolta. Tipicamente da corrieri come BRT,
+      Bartolini, GLS, DHL, UPS, FedEx, TNT, SDA, InPost, Nexive.
+      Se la mail annuncia sia il pagamento sia la spedizione, guarda cosa sta
+      ANNUNCIANDO come novita': un pacco che si muove va qui.
+      Vale per QUALSIASI mittente, anche quelli riconosciuti sopra: quelle
+      mail riceveranno sia l'etichetta del mittente sia questa.
+      ESCLUDI i viaggi di PERSONE: biglietti di treno, aereo, autobus,
+      prenotazioni di alloggi e simili vanno in "Viaggi". Qui si parla solo di
+      OGGETTI spediti. Attenzione: parole come "prenotazione", "partenza",
+      "in arrivo" e "conferma" compaiono in entrambi i casi, quindi guarda se
+      a muoversi e' un pacco o una persona.
+    esempi:
+      - "La tua spedizione BRT e' in consegna"
+      - "Il corriere ha tentato la consegna"
+      - "Il tuo pacco ti aspetta al punto di ritiro"
+
+  # --- tutto il resto -------------------------------------------------------
+
+  - nome: Altro
+    descrizione: >-
+      La mail non rientra in nessuna delle categorie precedenti: posta di
+      lavoro, messaggi personali, newsletter, pubblicita', fatture, notifiche
+      di servizi vari, e qualunque altra cosa.
+      Questa e' la risposta corretta per la MAGGIOR PARTE della posta, ed e'
+      sempre preferibile a una categoria specifica scelta a forza.
+
+# Categorie che il modello puo' scegliere ma che NON producono nessuna etichetta
+# in Gmail. Le mail restano dove sono, esattamente come oggi.
+# Vengono comunque registrate nel database locale, cosi' non vengono
+# riclassificate ogni volta, e non fondano mai una regola automatica.
+categorie_senza_etichetta:
+  - Altro
+
+# Etichetta di ripiego quando il modello non e' sicuro (confidenza sotto la
+# soglia in settings.yaml) o restituisce una categoria non prevista.
+# Queste mail SONO etichettate, apposta: sono quelle da rivedere a mano.
+# Se preferisci che restino senza etichetta, aggiungi "Incerto" all'elenco
+# `categorie_senza_etichetta` qui sopra.
+fallback: Incerto

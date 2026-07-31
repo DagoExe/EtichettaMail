@@ -1,0 +1,11 @@
+# Credenziali e dati personali: non devono MAI finire in un repository.
+data/
+
+# La configurazione reale descrive quali servizi usi: banca, assicurazione,
+# universita', scuola. In un repository pubblico e' un profilo di te.
+# Versionata c'e' solo `categories.example.yaml`; la tua copia resta locale.
+config/categories.yaml
+
+.venv/
+__pycache__/
+*.pyc

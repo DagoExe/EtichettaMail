@@ -1,0 +1,79 @@
+# Impostazioni generali di GestisciMail.
+
+ollama:
+  # Modello usato per classificare. Deve essere gia' scaricato (`ollama list`).
+  #
+  # Le categorie con `domini` non passano dal modello: le decide il mittente.
+  # Al modello resta la scelta fra le categorie di contenuto, ed e' li' che si
+  # misurano le differenze. Su 12 mail di prova con mittente non riconosciuto:
+  #   qwen3:4b                    12/12, 0 etichette messe a sproposito  <- in uso
+  #   mistral:7b-instruct-q4_K_M   7/12, 5 etichette messe a sproposito
+  #
+  # mistral tende a incasellare a forza invece di rispondere "Altro", il che
+  # sporcherebbe la casella. In cambio calibra meglio la confidenza: qwen3
+  # risponde quasi sempre 0.90-0.95, quindi la soglia sotto incide poco.
+  modello: "qwen3:4b"
+  host: "http://localhost:11434"
+  temperatura: 0.0        # 0 = deterministico, importante per la classificazione
+  timeout_secondi: 120
+
+  # Per quanto tempo Ollama tiene il modello in VRAM dopo l'ultima mail.
+  # Ricaricarlo a ogni chiamata costerebbe piu' della classificazione stessa.
+  tieni_in_memoria: "10m"
+
+gmail:
+  # Quali mail analizzare. Sintassi di ricerca identica a quella di Gmail.
+  #   "in:inbox"                    -> solo posta in arrivo
+  #   "in:inbox newer_than:30d"     -> ultimi 30 giorni
+  #   "-in:chats -in:draft"         -> esclude chat e bozze
+  query: "in:inbox newer_than:90d"
+
+  # Quante mail al massimo scaricare per esecuzione.
+  max_messaggi: 200
+
+  # Caratteri di corpo del messaggio passati al modello.
+  # Piu' alto = piu' preciso ma piu' lento. 1500 e' un buon compromesso.
+  caratteri_corpo: 1500
+
+classificazione:
+  # Sotto questa confidenza (0.0-1.0) la mail prende l'etichetta di fallback
+  # invece della categoria proposta.
+  soglia_confidenza: 0.60
+
+  # Se true, non riclassifica le mail gia' presenti nel database.
+  salta_gia_classificate: true
+
+regole:
+  # Parametri per estrarre regole deterministiche dalle classificazioni AI.
+  # Servono a generare i filtri Gmail che poi lavorano da soli, gratis.
+
+  # Quante mail dello stesso mittente/dominio servono per creare una regola.
+  supporto_minimo: 3
+
+  # Che percentuale di quelle mail deve avere la stessa categoria (0.0-1.0).
+  # 1.0 = solo mittenti perfettamente coerenti. 0.85 e' prudente ma utile.
+  purezza_minima: 0.85
+
+  # Genera anche regole per singolo indirizzo, non solo per dominio.
+  # Utile per domini condivisi come gmail.com o outlook.com.
+  regole_per_indirizzo: true
+
+  # Domini troppo generici: per questi NON si crea mai una regola di dominio,
+  # solo eventuali regole sul singolo indirizzo.
+  domini_generici:
+    - gmail.com
+    - googlemail.com
+    - outlook.com
+    - hotmail.com
+    - hotmail.it
+    - live.com
+    - live.it
+    - yahoo.com
+    - yahoo.it
+    - libero.it
+    - virgilio.it
+    - alice.it
+    - tiscali.it
+    - icloud.com
+    - me.com
+    - pec.it

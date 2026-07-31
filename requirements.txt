@@ -1,0 +1,5 @@
+google-api-python-client>=2.198
+google-auth-httplib2>=0.4
+google-auth-oauthlib>=1.4
+requests>=2.32
+PyYAML>=6.0
